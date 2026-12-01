@@ -231,11 +231,14 @@ export function PlateBrandingScreen({ route, navigation }: Props) {
       const baseReady = new Promise<void>((resolve) => {
         baseImageLoadResolver.current = resolve;
       });
-      await withTimeout(baseReady, 6000, 'cargar la foto');
+      // Mismo motivo que en ExportScreen: desde el escalado de nitidez por IA
+      // tras generar, la foto real es ~2x más grande que antes, y hornear el
+      // logo a esa resolución puede tardar más que el límite viejo de 8s.
+      await withTimeout(baseReady, 12000, 'cargar la foto');
 
       const rawUri = await withTimeout(
         captureRef(hiddenViewRef, { format: 'png', quality: 1, result: 'tmpfile', width: realSize.width, height: realSize.height }),
-        8000,
+        20000,
         'aplicar el logo en la placa'
       );
 

@@ -194,16 +194,21 @@ export function ExportScreen({ route, navigation }: Props) {
           captureLogoLoadResolver.current = resolve;
         });
         setCaptureImageUri(cropped.uri);
-        await withTimeout(baseReady, 6000, 'cargar la foto recortada');
+        // Los límites de tiempo subieron (6s/8s -> 12s/20s): desde que se agregó
+        // el escalado de nitidez por IA tras generar, "Original" trabaja con
+        // imágenes bastante más grandes (~2x), y hornear la marca de agua en
+        // ese tamaño real puede tardar más de los 8s que bastaban antes —
+        // justo lo que produjo "Marca de agua no aplicada" en una demo real.
+        await withTimeout(baseReady, 12000, 'cargar la foto recortada');
         await Promise.race([logoReady, new Promise((resolve) => setTimeout(resolve, 300))]);
         await new Promise((resolve) => setTimeout(resolve, 250));
 
         const rawUri = await withTimeout(
           captureRef(hiddenViewRef, { format: 'png', quality: 1, result: 'tmpfile', width: captureTarget.width, height: captureTarget.height }),
-          8000,
+          20000,
           'capturar la marca de agua'
         );
-        const final = await withTimeout(reencodeImage(rawUri, spec.format, spec.quality), 8000, 'convertir el formato final');
+        const final = await withTimeout(reencodeImage(rawUri, spec.format, spec.quality), 20000, 'convertir el formato final');
         setExported(final);
       } catch (watermarkError) {
         Alert.alert('Marca de agua no aplicada', `No se pudo aplicar la marca esta vez (${String(watermarkError)}). Se exportó la imagen sin marca.`);
