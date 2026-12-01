@@ -204,7 +204,19 @@ export function ExportScreen({ route, navigation }: Props) {
         await new Promise((resolve) => setTimeout(resolve, 250));
 
         const rawUri = await withTimeout(
-          captureRef(hiddenViewRef, { format: 'png', quality: 1, result: 'tmpfile', width: captureTarget.width, height: captureTarget.height }),
+          // useRenderInContext: en una demo real en iPhone, el método por
+          // defecto (drawViewHierarchyInRect) falló con "The view cannot be
+          // captured... potential technical or security limitation" —
+          // react-native-view-shot documenta este método alterno (CALayer
+          // renderInContext) justo para ese caso.
+          captureRef(hiddenViewRef, {
+            format: 'png',
+            quality: 1,
+            result: 'tmpfile',
+            width: captureTarget.width,
+            height: captureTarget.height,
+            useRenderInContext: true,
+          }),
           20000,
           'capturar la marca de agua'
         );

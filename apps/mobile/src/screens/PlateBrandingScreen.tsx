@@ -237,7 +237,17 @@ export function PlateBrandingScreen({ route, navigation }: Props) {
       await withTimeout(baseReady, 12000, 'cargar la foto');
 
       const rawUri = await withTimeout(
-        captureRef(hiddenViewRef, { format: 'png', quality: 1, result: 'tmpfile', width: realSize.width, height: realSize.height }),
+        // useRenderInContext: mismo motivo que en ExportScreen — evita el
+        // fallo nativo de iOS "The view cannot be captured" del método por
+        // defecto (drawViewHierarchyInRect) visto en una demo real.
+        captureRef(hiddenViewRef, {
+          format: 'png',
+          quality: 1,
+          result: 'tmpfile',
+          width: realSize.width,
+          height: realSize.height,
+          useRenderInContext: true,
+        }),
         20000,
         'aplicar el logo en la placa'
       );
