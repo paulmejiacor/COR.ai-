@@ -99,6 +99,14 @@ export function PlateBrandingScreen({ route, navigation }: Props) {
 
   const hiddenViewRef = useRef<ComponentRef<typeof View>>(null);
   const baseImageLoadResolver = useRef<(() => void) | null>(null);
+  // La <Image> de la vista oculta se monta en cuanto se conoce `realSize` —
+  // mucho antes de que el usuario toque GUARDAR LOGOS (todavía está
+  // acomodando los logos) — así que su onLoad casi siempre ya disparó para
+  // cuando handleSave() arma la promesa que lo espera. Sin este flag,
+  // handleSave queda esperando un evento que ya pasó y siempre agota el
+  // tiempo — justo el "Tiempo agotado esperando: cargar la foto" visto en
+  // un dispositivo real.
+  const baseImageLoadedRef = useRef(false);
 
   const updateLogo = (key: LogoKey, patch: Partial<LogoTransform>) => {
     setLogos((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
@@ -257,9 +265,14 @@ export function PlateBrandingScreen({ route, navigation }: Props) {
     if (!realSize) return;
     setSaving(true);
     try {
-      const baseReady = new Promise<void>((resolve) => {
-        baseImageLoadResolver.current = resolve;
-      });
+      // Si onLoad ya disparó (lo normal: la foto lleva rato visible mientras
+      // se acomodan los logos), resolver de una vez — crear una promesa que
+      // espera un evento que ya pasó jamás se cumpliría.
+      const baseReady = baseImageLoadedRef.current
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            baseImageLoadResolver.current = resolve;
+          });
       // Mismo motivo que en ExportScreen: desde el escalado de nitidez por IA
       // tras generar, la foto real es ~2x más grande que antes, y hornear los
       // logos a esa resolución puede tardar más que el límite viejo de 8s.
@@ -347,7 +360,10 @@ export function PlateBrandingScreen({ route, navigation }: Props) {
             source={{ uri: resultImageUri }}
             resizeMode="cover"
             style={StyleSheet.absoluteFill}
-            onLoad={() => baseImageLoadResolver.current?.()}
+            onLoad={() => {
+              baseImageLoadedRef.current = true;
+              baseImageLoadResolver.current?.();
+            }}
           />
           {preview.width > 0 ? (
             <>
