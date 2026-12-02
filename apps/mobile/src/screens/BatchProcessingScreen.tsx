@@ -3,6 +3,7 @@ import { View, Animated, Easing, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Screen, Text, useTheme } from '@cor/design-system';
 import { resolveAIImageService, hasRealAIProvider } from '../lib/aiService';
+import { useWatermarkBaker } from '../hooks/useWatermarkBaker';
 import {
   DEFAULT_WATERMARK_SETTINGS,
   DEFAULT_COMPOSITION_SETTINGS,
@@ -28,6 +29,7 @@ export function BatchProcessingScreen({ route, navigation }: Props) {
   const theme = useTheme();
   const [index, setIndex] = useState(0);
   const [failedCount, setFailedCount] = useState(0);
+  const { bake, hiddenView } = useWatermarkBaker();
   const pulse = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
@@ -92,7 +94,11 @@ export function BatchProcessingScreen({ route, navigation }: Props) {
         try {
           const result = await resolveAIImageService().generate(request);
           if (cancelled) return;
-          results.push({ photoUri: item.uri, resultImageUri: result.resultImageUri, photoWidth: item.width, photoHeight: item.height });
+          // El logo de COR debe quedar en TODAS las fotos del lote, sin que
+          // el asesor tenga que elegirlo foto por foto en Exportar.
+          const watermarkedUri = await bake(result.resultImageUri);
+          if (cancelled) return;
+          results.push({ photoUri: item.uri, resultImageUri: watermarkedUri, photoWidth: item.width, photoHeight: item.height });
         } catch {
           failed += 1;
           setFailedCount(failed);
@@ -113,6 +119,7 @@ export function BatchProcessingScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
+      {hiddenView}
       <View style={styles.container}>
         {!hasRealAIProvider() ? (
           <View style={[styles.demoBadge, { borderColor: theme.semantic.danger }]}>

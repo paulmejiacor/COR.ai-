@@ -3,6 +3,7 @@ import { Alert, View, Animated, Easing, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Screen, Text, Icon, useTheme } from '@cor/design-system';
 import { resolveAIImageService, hasRealAIProvider } from '../lib/aiService';
+import { useWatermarkBaker } from '../hooks/useWatermarkBaker';
 import {
   GENERATION_STAGE_LABEL_ES,
   DEFAULT_WATERMARK_SETTINGS,
@@ -26,6 +27,7 @@ export function ProcessingScreen({ route, navigation }: Props) {
   const [stageIndex, setStageIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const pulse = useRef(new Animated.Value(0.4)).current;
+  const { bake, hiddenView } = useWatermarkBaker();
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -88,10 +90,14 @@ export function ProcessingScreen({ route, navigation }: Props) {
         setStageIndex(STAGE_ORDER.indexOf(event.stage));
         setProgress(event.progress);
       })
-      .then((result) => {
+      .then(async (result) => {
+        if (cancelled) return;
+        // El logo de COR debe quedar en TODAS las fotos sin que el asesor
+        // tenga que elegirlo en Exportar — se hornea una sola vez aquí.
+        const watermarkedUri = await bake(result.resultImageUri);
         if (cancelled) return;
         navigation.replace('Result', {
-          resultImageUri: result.resultImageUri,
+          resultImageUri: watermarkedUri,
           photoUri,
           photoWidth,
           photoHeight,
@@ -117,6 +123,7 @@ export function ProcessingScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
+      {hiddenView}
       <View style={styles.container}>
         {!hasRealAIProvider() ? (
           <View style={[styles.demoBadge, { borderColor: theme.semantic.danger }]}>
