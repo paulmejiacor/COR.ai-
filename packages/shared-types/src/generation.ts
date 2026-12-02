@@ -19,7 +19,9 @@ export type GenerationStage =
 export const GENERATION_STAGE_LABEL_ES: Record<GenerationStage, string> = {
   analyzing_vehicle: 'Analizando vehículo...',
   protecting_identity: 'Protegiendo características originales...',
-  building_scene: 'Construyendo escenario...',
+  // Antes decía "Construyendo escenario..." — ya no se reemplaza el fondo,
+  // ahora este paso mejora la foto real (luz, color, nitidez).
+  building_scene: 'Mejorando la foto...',
   matching_lighting: 'Adaptando iluminación...',
   applying_finish: 'Aplicando acabado COR...',
   preparing_output: 'Preparando imagen final...',

@@ -45,7 +45,7 @@ export function HomeScreen({ navigation }: Props) {
               AI Automotive Studio
             </Text>
             <Text variant="hero" align="center" style={{ color: theme.colors.textPrimary }}>
-              Transforma el escenario.{'\n'}Conserva el auto.
+              Foto profesional.{'\n'}Mismo auto, mismo lugar.
             </Text>
           </View>
         </View>

@@ -83,7 +83,11 @@ export function ResultScreen({ route, navigation }: Props) {
       composition,
     });
 
-  const handleNewVersion = () => navigation.navigate('SceneSelection', { photoUri, photoWidth, photoHeight, source });
+  // Ya no existe "elegir otro escenario" (se quitó ese paso) — con la misma
+  // foto, "otra versión" es simplemente correr la mejora de nuevo (la IA no
+  // da el mismo resultado dos veces), igual que "Regenerar".
+  const handleNewVersion = () =>
+    navigation.replace('Processing', { photoUri, photoWidth, photoHeight, source, sceneDescription, sceneReferenceUri, composition });
 
   const handleShare = async () => {
     try {
@@ -122,7 +126,7 @@ export function ResultScreen({ route, navigation }: Props) {
 
         <Surface style={{ marginTop: theme.spacing.lg }} bordered>
           <MetaRow label="Vehículo" value={source === 'camera' ? 'Fotografiado con cámara' : 'Seleccionado de galería'} />
-          <MetaRow label="Escenario" value={sceneDescription || 'Descripción personalizada'} last />
+          <MetaRow label="Mejora" value={sceneDescription || 'Luz, color y nitidez — mismo fondo'} />
           <MetaRow label="Resolución" value={`${photoWidth} × ${photoHeight}`} />
           <MetaRow label="Formato" value={guessFormat(resultImageUri)} last={hasRealAIProvider()} />
           {!hasRealAIProvider() ? (

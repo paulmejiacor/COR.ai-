@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Screen, Text, Button, Icon, Chip, CornerBrackets, useTheme } from '@cor/design-system';
 import { normalizeCapturedPhoto } from '../lib/normalizePhoto';
+import { startProcessing } from '../lib/startProcessing';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Camera'>;
@@ -29,13 +30,12 @@ export function CameraCaptureScreen({ navigation }: Props) {
 
       const normalized = await normalizeCapturedPhoto(photo.uri);
 
-      navigation.replace('SceneSelection', {
-        photoUri: normalized.uri,
-        photoWidth: normalized.width,
-        photoHeight: normalized.height,
-        source: 'camera',
-        angle,
-      });
+      startProcessing(
+        navigation,
+        { uri: normalized.uri, width: normalized.width, height: normalized.height, source: 'camera', angle },
+        [],
+        { replace: true }
+      );
     } finally {
       setCapturing(false);
     }
@@ -60,13 +60,12 @@ export function CameraCaptureScreen({ navigation }: Props) {
       const normalized = await Promise.all(result.assets.map((asset) => normalizeCapturedPhoto(asset.uri)));
       const [first, ...rest] = normalized;
 
-      navigation.replace('SceneSelection', {
-        photoUri: first.uri,
-        photoWidth: first.width,
-        photoHeight: first.height,
-        source: 'gallery',
-        batchPhotos: rest.length > 0 ? normalized.map((p) => ({ uri: p.uri, width: p.width, height: p.height })) : undefined,
-      });
+      startProcessing(
+        navigation,
+        { uri: first.uri, width: first.width, height: first.height, source: 'gallery' },
+        rest.map((p) => ({ uri: p.uri, width: p.width, height: p.height })),
+        { replace: true }
+      );
     } finally {
       setPickingGallery(false);
     }

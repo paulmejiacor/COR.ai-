@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Screen, Header, Text, SectionLabel, OptionTile, useTheme } from '@cor/design-system';
 import { normalizeCapturedPhoto } from '../lib/normalizePhoto';
+import { startProcessing } from '../lib/startProcessing';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewCreation'>;
@@ -37,13 +38,11 @@ export function NewCreationScreen({ navigation }: Props) {
 
       const normalized = await Promise.all(result.assets.map((asset) => normalizeCapturedPhoto(asset.uri)));
       const [first, ...rest] = normalized;
-      navigation.navigate('SceneSelection', {
-        photoUri: first.uri,
-        photoWidth: first.width,
-        photoHeight: first.height,
-        source: 'gallery',
-        batchPhotos: rest.length > 0 ? normalized.map((p) => ({ uri: p.uri, width: p.width, height: p.height })) : undefined,
-      });
+      startProcessing(
+        navigation,
+        { uri: first.uri, width: first.width, height: first.height, source: 'gallery' },
+        rest.map((p) => ({ uri: p.uri, width: p.width, height: p.height }))
+      );
     } finally {
       setPickingGallery(false);
     }

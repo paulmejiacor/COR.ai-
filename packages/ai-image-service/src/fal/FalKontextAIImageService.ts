@@ -111,6 +111,30 @@ function buildEditPrompt(scenePrompt: string): string {
 }
 
 /**
+ * El concesionario encontró un lugar físico donde las fotos ya se ven
+ * bien — ya no hace falta reemplazar el fondo. Lo que sí falta es que la
+ * foto del celular se vea como si la hubiera tomado y editado un
+ * fotógrafo profesional: luz, color, contraste y nitidez, sin tocar el
+ * fondo, el auto ni la placa, y sin que se note que pasó por IA. Se usa
+ * cuando no hay escenario elegido (`scene.prompt`/`assistedPrompt` vacíos
+ * — ver generate()), que es el camino normal ahora que ya no existe el
+ * paso de "elegir escenario" en la app.
+ */
+function buildEnhancePrompt(): string {
+  return (
+    'Enhance this real photograph like a professional automotive photographer and retoucher would: ' +
+    'improve the lighting balance, color accuracy, contrast, dynamic range, clarity and sharpness. ' +
+    'Do not add, remove, move or replace anything in the scene — keep the exact same background, ' +
+    'environment, reflections, floor, walls and every object in frame exactly as they are. ' +
+    'Do not alter the vehicle itself in any way: same color, shape, badges, wheels, proportions, ' +
+    'position and angle. Keep the license plate and every piece of text in the photo exactly as in the ' +
+    'original, fully legible, untouched. The result must look like a real, cleanly-shot professional ' +
+    'photograph straight out of a camera — natural, not artificial, not over-processed, not like an AI ' +
+    'illustration or a CGI render. Subtle, believable, magazine-quality retouching only.'
+  );
+}
+
+/**
  * Con una foto de referencia real del escenario (uno de los spots de COR),
  * se le pide al modelo que reproduzca ESA foto como fondo, no solo una
  * aproximación por texto — `scenePrompt` queda como apoyo/detalle extra.
@@ -256,7 +280,13 @@ export class FalKontextAIImageService implements AIImageService {
     const vehicleUrl = await uploadToFal(request.vehicle.sourcePhoto.uri, this.apiKey);
 
     emit(1);
-    const scenePrompt = request.scene.assistedPrompt || request.scene.prompt || 'a luxury automotive showroom';
+    // Sin escenario elegido (ya no existe ese paso en la app) se mejora la
+    // foto real tal cual quedó, en vez de reemplazar el fondo — ver
+    // buildEnhancePrompt(). Si en el futuro se vuelve a pasar un
+    // scene.prompt/assistedPrompt (p. ej. un escenario guardado viejo),
+    // sigue funcionando el camino anterior de reemplazo de fondo.
+    const scenePrompt = request.scene.assistedPrompt || request.scene.prompt || '';
+    const isEnhanceOnly = !scenePrompt;
 
     emit(2);
     // DESACTIVADO por ahora: el endpoint multi-imagen (mandar también la foto
@@ -269,13 +299,17 @@ export class FalKontextAIImageService implements AIImageService {
     const response = await fetch(`${RUN_BASE}/${MODEL_SINGLE}`, {
       method: 'POST',
       headers: { Authorization: `Key ${this.apiKey}`, 'Content-Type': 'application/json' },
-      // guidance_scale por defecto es 3.5 (rango 1-20) — subirlo hace que el
-      // modelo siga las instrucciones del prompt más al pie de la letra. En
-      // pruebas reales el fondo y la placa se aplicaban de forma inconsistente
-      // (a veces sí, a veces no, con la misma foto e instrucciones); 7 es un
-      // punto medio razonable para mejorar esa consistencia sin perder tanto
-      // fotorrealismo como en valores muy altos.
-      body: JSON.stringify({ prompt: buildEditPrompt(scenePrompt), image_url: vehicleUrl, guidance_scale: 7 }),
+      // guidance_scale por defecto es 3.5 (rango 1-20). 7 ayudaba a que el
+      // reemplazo de fondo/placa se aplicara de forma consistente, pero para
+      // una mejora sutil (sin reemplazar nada) ese mismo valor alto arriesga
+      // "inventar" cambios de más — se usa algo más cercano al default. Sin
+      // poder probar contra fal.ai real desde este entorno, este valor queda
+      // pendiente de ajustar según el resultado en dispositivo real.
+      body: JSON.stringify({
+        prompt: isEnhanceOnly ? buildEnhancePrompt() : buildEditPrompt(scenePrompt),
+        image_url: vehicleUrl,
+        guidance_scale: isEnhanceOnly ? 3 : 7,
+      }),
     });
 
     if (!response.ok) {
