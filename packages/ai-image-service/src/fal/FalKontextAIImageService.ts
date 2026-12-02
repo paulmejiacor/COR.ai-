@@ -121,16 +121,32 @@ function buildEditPrompt(scenePrompt: string): string {
  * paso de "elegir escenario" en la app.
  */
 function buildEnhancePrompt(): string {
+  // Primera versión (guidance_scale 3) resultó demasiado débil en una
+  // prueba real: una foto trasera oscura del Mini no se aclaró — la IA
+  // solo "acercó" el auto (cambió el encuadre), algo que el prompt nunca
+  // pidió. Dos cambios: instrucciones de exposición mucho más explícitas
+  // (en vez de "improve lighting balance", decirle exactamente qué hacer
+  // si la foto está oscura) y una prohibición aparte de tocar el encuadre
+  // — antes solo se mencionaba al auto, no la cámara/composición.
   return (
-    'Enhance this real photograph like a professional automotive photographer and retoucher would: ' +
-    'improve the lighting balance, color accuracy, contrast, dynamic range, clarity and sharpness. ' +
-    'Do not add, remove, move or replace anything in the scene — keep the exact same background, ' +
-    'environment, reflections, floor, walls and every object in frame exactly as they are. ' +
-    'Do not alter the vehicle itself in any way: same color, shape, badges, wheels, proportions, ' +
-    'position and angle. Keep the license plate and every piece of text in the photo exactly as in the ' +
-    'original, fully legible, untouched. The result must look like a real, cleanly-shot professional ' +
-    'photograph straight out of a camera — natural, not artificial, not over-processed, not like an AI ' +
-    'illustration or a CGI render. Subtle, believable, magazine-quality retouching only.'
+    'You are a professional automotive photo retoucher. Make exactly these corrections to this real ' +
+    'photograph, and nothing else:\n' +
+    '1. Exposure and lighting: if the photo is dark, dim or underexposed, brighten it significantly — ' +
+    'raise the shadows and midtones so the vehicle and the environment are clearly, brightly visible, ' +
+    'while recovering detail in both shadows and highlights (no blown-out white or crushed black areas). ' +
+    'If the photo is already well-lit, make only a subtle improvement.\n' +
+    '2. Color and contrast: correct the white balance, boost color accuracy and contrast naturally.\n' +
+    '3. Clarity and sharpness: increase sharpness and micro-contrast so the image looks crisp and ' +
+    'professionally shot, removing any blur or haze.\n' +
+    'Do not change the framing, crop, zoom level, field of view, camera distance or camera angle in any ' +
+    'way — the vehicle must stay exactly the same size and in exactly the same position within the frame ' +
+    'as in the original photo. Do not add, remove, move or replace anything in the scene — keep the exact ' +
+    'same background, environment, reflections, floor, walls and every object in frame exactly as they ' +
+    'are. Do not alter the vehicle itself in any way: same color, shape, badges, wheels, proportions. ' +
+    'Keep the license plate and every piece of text in the photo exactly as in the original, fully ' +
+    'legible, untouched. The result must look like a real, cleanly-shot professional photograph straight ' +
+    'out of a camera — natural, not artificial, not over-processed, not like an AI illustration or a CGI ' +
+    'render.'
   );
 }
 
@@ -299,16 +315,17 @@ export class FalKontextAIImageService implements AIImageService {
     const response = await fetch(`${RUN_BASE}/${MODEL_SINGLE}`, {
       method: 'POST',
       headers: { Authorization: `Key ${this.apiKey}`, 'Content-Type': 'application/json' },
-      // guidance_scale por defecto es 3.5 (rango 1-20). 7 ayudaba a que el
-      // reemplazo de fondo/placa se aplicara de forma consistente, pero para
-      // una mejora sutil (sin reemplazar nada) ese mismo valor alto arriesga
-      // "inventar" cambios de más — se usa algo más cercano al default. Sin
-      // poder probar contra fal.ai real desde este entorno, este valor queda
-      // pendiente de ajustar según el resultado en dispositivo real.
+      // guidance_scale por defecto es 3.5 (rango 1-20). Primera prueba real
+      // con 3 para el modo de mejora salió demasiado débil (no aclaró una
+      // foto oscura) y además la IA cambió el encuadre por su cuenta — algo
+      // que el prompt original no prohibía explícitamente. Se sube a 5 para
+      // que siga mejor las instrucciones de exposición/encuadre del prompt
+      // reforzado (buildEnhancePrompt). Sigue pendiente de ajustar más según
+      // el resultado real — no se pudo probar contra fal.ai desde este entorno.
       body: JSON.stringify({
         prompt: isEnhanceOnly ? buildEnhancePrompt() : buildEditPrompt(scenePrompt),
         image_url: vehicleUrl,
-        guidance_scale: isEnhanceOnly ? 3 : 7,
+        guidance_scale: isEnhanceOnly ? 5 : 7,
       }),
     });
 
