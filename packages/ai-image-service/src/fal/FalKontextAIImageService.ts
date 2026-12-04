@@ -123,34 +123,40 @@ function buildEditPrompt(scenePrompt: string): string {
 function buildEnhancePrompt(): string {
   // v1 (guidance_scale 3): demasiado débil — una foto oscura no se aclaró y
   // la IA cambió el encuadre por su cuenta (se prohibió aparte).
-  // v2 (guidance_scale 5, "si ya está bien, mejora solo sutil"): la prueba
-  // real mostró el encuadre ya corregido, pero el usuario pidió un cambio
-  // más notorio incluso en fotos que ya estaban bien iluminadas — el
-  // ejemplo de referencia (hecho con ChatGPT) tenía un salto de calidad
-  // bastante marcado, no apenas perceptible. Se quita la condición "solo
-  // sutil si ya está bien" y se sube guidance_scale a 6 para que la
-  // mejora se note siempre, manteniendo fotorrealismo.
+  // v2 (guidance_scale 5, "si ya está bien, mejora solo sutil"): el encuadre
+  // ya quedó corregido, pero el usuario pidió un cambio más notorio incluso
+  // en fotos que ya estaban bien.
+  // v3 (guidance_scale 6, instrucciones técnicas tipo checklist de edición):
+  // probado en dispositivo real — SIGUE siendo demasiado sutil, no da "el
+  // toque de revista". Dos cambios de fondo: (a) instrucciones técnicas
+  // ("increase contrast", "correct white balance") describen AJUSTES, no
+  // un LOOK — un modelo de edición por instrucción como Kontext se mueve
+  // mucho más cuando se le describe la estética final concreta (cómo
+  // luce una foto de campaña/showroom real) que cuando se le listan
+  // parámetros técnicos de edición; (b) guidance_scale sube de 6 a 9 —
+  // más alto que el 7 que ya usa el reemplazo de fondo (un cambio mucho
+  // más drástico que SÍ funciona de forma consistente), así que 6 para
+  // "solo" reluz/color era injustificadamente bajo en comparación.
   return (
-    'You are a professional automotive photo retoucher working on a high-end dealership campaign. Make ' +
-    'exactly these corrections to this real photograph, and nothing else:\n' +
-    '1. Exposure and lighting: brighten and balance the lighting with confidence — raise shadows and ' +
-    'midtones so the vehicle and the environment are clearly, brightly, evenly visible, recovering detail ' +
-    'in both shadows and highlights (no blown-out white or crushed black areas). Apply a real, noticeable ' +
-    'improvement even if the original already looks decent — this must look like a deliberate professional ' +
-    'retouch, not a barely-visible tweak.\n' +
-    '2. Color and contrast: correct the white balance, make colors rich and accurate, and increase ' +
-    'contrast for a polished, high-end look.\n' +
-    '3. Clarity and sharpness: increase sharpness and micro-contrast noticeably so the image looks crisp, ' +
-    'detailed and professionally shot, removing any blur or haze.\n' +
-    'Do not change the framing, crop, zoom level, field of view, camera distance or camera angle in any ' +
-    'way — the vehicle must stay exactly the same size and in exactly the same position within the frame ' +
-    'as in the original photo. Do not add, remove, move or replace anything in the scene — keep the exact ' +
-    'same background, environment, reflections, floor, walls and every object in frame exactly as they ' +
-    'are. Do not alter the vehicle itself in any way: same color, shape, badges, wheels, proportions. ' +
-    'Keep the license plate and every piece of text in the photo exactly as in the original, fully ' +
-    'legible, untouched. The result must still look like a real photograph straight out of a camera — ' +
-    'natural, not artificial, not like an AI illustration or a CGI render — just significantly more ' +
-    'polished and professional than the original.'
+    'This photo was just shot for a luxury dealership\'s professional advertising campaign. Retouch it to ' +
+    'match that standard — the kind of dramatic, polished lighting and color grading seen in real car ' +
+    'brand websites and showroom campaign photography, not a quick phone-camera fix:\n' +
+    '- Relight the scene with confident, professional studio-quality lighting: bright, clean, evenly lit, ' +
+    'with crisp highlights and deep but detailed shadows (never blown-out white or crushed black).\n' +
+    '- Grade the color like a high-end automotive campaign: rich, saturated, accurate paint color, deep ' +
+    'blacks, clean whites, a premium and glossy overall look.\n' +
+    '- Make the image crisp and highly detailed, as if shot on professional equipment — sharp edges, ' +
+    'visible fine detail, no blur or haze.\n' +
+    'This must be a clear, dramatic step up in production quality from the original phone photo — if the ' +
+    'result looks almost the same as the original, it has failed; push the lighting and color grade hard.\n' +
+    'Within that same real photograph, absolutely do not change the framing, crop, zoom level, field of ' +
+    'view, camera distance or camera angle — the vehicle must stay exactly the same size and in exactly ' +
+    'the same position within the frame as in the original photo. Do not add, remove, move or replace ' +
+    'anything in the scene — keep the exact same background, environment, reflections, floor, walls and ' +
+    'every object in frame. Do not alter the vehicle itself in any way: same color, shape, badges, wheels, ' +
+    'proportions. Keep the license plate and every piece of text in the photo exactly as in the original, ' +
+    'fully legible, untouched. The vehicle and scene must remain fully real and recognizable — only the ' +
+    'lighting, color grading and sharpness get the dramatic campaign-quality upgrade.'
   );
 }
 
@@ -320,17 +326,18 @@ export class FalKontextAIImageService implements AIImageService {
       method: 'POST',
       headers: { Authorization: `Key ${this.apiKey}`, 'Content-Type': 'application/json' },
       // guidance_scale por defecto es 3.5 (rango 1-20). Historial para el modo
-      // de mejora: 3 (muy débil, no aclaró una foto oscura y cambió el
-      // encuadre por su cuenta) -> 5 (ya respetó el encuadre, pero el usuario
-      // pidió un cambio más notorio incluso en fotos que ya estaban bien) ->
-      // 6 ahora, junto con el prompt reforzado (buildEnhancePrompt) que ya no
-      // se conforma con un ajuste apenas perceptible. Sigue pendiente de
-      // ajustar más según el resultado real — no se pudo probar contra fal.ai
-      // desde este entorno.
+      // de mejora: 3 -> 5 -> 6, probado en dispositivo real las tres veces —
+      // seguía sin notarse ("demasiado sutil... no le está dando ese toque de
+      // revista"). 9 ahora: más alto que el 7 que ya usa el reemplazo de
+      // fondo (un cambio mucho más drástico que sí funciona de forma
+      // consistente), junto con un prompt que describe un LOOK concreto de
+      // campaña en vez de ajustes técnicos — ver buildEnhancePrompt. Sigue
+      // pendiente de ajustar más según el resultado real — no se pudo
+      // probar contra fal.ai desde este entorno.
       body: JSON.stringify({
         prompt: isEnhanceOnly ? buildEnhancePrompt() : buildEditPrompt(scenePrompt),
         image_url: vehicleUrl,
-        guidance_scale: isEnhanceOnly ? 6 : 7,
+        guidance_scale: isEnhanceOnly ? 9 : 7,
       }),
     });
 
